@@ -5,8 +5,18 @@ import pyarrow.parquet as pq
 import onnxruntime as ort
 assets=pathlib.Path("app/src/main/assets/models")
 cache=pathlib.Path("model-cache")
-url="https://huggingface.co/datasets/google/fleurs/resolve/main/uz_uz/test-00000-of-00001.parquet"
-subprocess.run(["curl","-fL","--retry","2","--max-time","200","-o","uz-test.parquet",url],check=True)
+root="https://huggingface.co/datasets/google/fleurs/resolve/"
+candidates=[root+"main/parquet-data/uz_uz/test-00000-of-00001.parquet",
+            root+"e0b1862d94adaedc5d9b79bf63b078f85ce39e5e/uz_uz/test-00000-of-00001.parquet"]
+try:
+    listing=json.loads(subprocess.check_output(["curl","-fsSL","--max-time","30","https://huggingface.co/api/datasets/google/fleurs/tree/main/parquet-data/uz_uz?recursive=true"]))
+    paths=[x["path"] for x in listing if x["type"]=="file" and "test" in x["path"] and x["path"].endswith(".parquet")]
+    candidates=[root+"main/"+p for p in paths]+candidates
+except Exception as e: print("Dataset tree lookup:",e,flush=True)
+for url in candidates:
+    print("Trying",url,flush=True)
+    if subprocess.run(["curl","-fL","--retry","2","--max-time","200","-o","uz-test.parquet",url]).returncode==0:break
+else: raise RuntimeError("Could not fetch FLEURS test shard")
 table=pq.ParquetFile("uz-test.parquet")
 print("Dataset schema:",table.schema_arrow,flush=True)
 options=ort.SessionOptions()
