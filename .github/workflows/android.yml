@@ -1,0 +1,77 @@
+name: Build Stenogramma Pro
+
+on:
+  push:
+    branches: [stenogramma-pro]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch and verify model modules
+        run: python3 scripts/prepare_models.py
+      - name: Fetch static Sherpa Android library
+        run: |
+          mkdir -p app/libs
+          curl -fsSL --retry 3 https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/v1.13.7 > /tmp/sherpa-release.json
+          python3 - <<'PY'
+          import json,subprocess,zipfile
+          assets=json.load(open('/tmp/sherpa-release.json'))['assets']
+          candidates=[x for x in assets if x['name'].endswith('.aar') and 'static' in x['name']]
+          if not candidates:
+              candidates=[x for x in assets if x['name']=='sherpa-onnx-1.13.7.aar']
+          assert candidates, [x['name'] for x in assets]
+          x=candidates[0]
+          print(x['name'])
+          subprocess.run(['curl','-fL','--retry','3','-o','app/libs/sherpa-onnx.aar',x['browser_download_url']],check=True)
+          with zipfile.ZipFile('app/libs/sherpa-onnx.aar') as z:
+              print([i for i in z.namelist() if 'arm64-v8a' in i])
+              assert 'jni/arm64-v8a/libsherpa-onnx-jni.so' in z.namelist()
+              assert 'jni/arm64-v8a/libonnxruntime.so' not in z.namelist(), 'Need statically linked Sherpa to coexist with Android ORT'
+          PY
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: |
+          manager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+          "$manager" --install "platforms;android-35" "build-tools;35.0.0"
+      - name: Compile and test APK
+        run: bash gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
+          ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | grep -F android.permission.INTERNET
+          cp "$APK" StenogrammaPro_1.0-alpha1_arm64.apk
+          cp app/src/main/assets/models/catalog.json model-catalog.json
+          sha256sum StenogrammaPro_1.0-alpha1_arm64.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StenogrammaPro-APK
+          path: |
+            StenogrammaPro_1.0-alpha1_arm64.apk
+            model-catalog.json
+            SHA256SUMS.txt
+      - name: Test both real models on host CPU
+        run: |
+          python3 -m venv /tmp/asr-test
+          /tmp/asr-test/bin/pip install --disable-pip-version-check "sherpa-onnx==1.13.7" "onnxruntime==1.22.0" numpy
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          /tmp/asr-test/bin/python scripts/smoke_models.py | tee smoke-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: StenogrammaPro-model-test
+          path: smoke-results.txt
+          if-no-files-found: ignore

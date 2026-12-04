@@ -1,0 +1,17 @@
+.gradle/
+.idea/
+local.properties
+**/build/
+**/.cxx/
+app/libs/*.aar
+*.apk
+*.jks
+*.keystore
+*.wav
+*.onnx
+*.bin
+model-cache/
+smoke-results.txt
+app/src/main/assets/models/catalog.json
+app/src/main/assets/models/uz-tokens.json
+app/src/main/assets/models/Ovoz-*.txt

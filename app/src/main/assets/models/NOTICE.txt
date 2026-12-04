@@ -1,0 +1,10 @@
+Stenogramma Pro — derived from the user's Stenogramma source.
+Russian speech recognition configuration adapted from ProtocolVoice (conwerter1), Apache 2.0, commit 3e0b436a37da32265a0ae6b0f315c76ad793ab07.
+https://github.com/conwerter1/protocolvoice
+GigaAM: MIT; https://huggingface.co/salute-developers/GigaAM
+Ovoz STT v1 220M: Apache 2.0; https://huggingface.co/ali10x/ovoz-stt-v1-220m (GigaAM Multilingual MIT base)
+sherpa-onnx: Apache 2.0; https://github.com/k2-fsa/sherpa-onnx
+ONNX Runtime: MIT; https://github.com/microsoft/onnxruntime
+CAM++: https://github.com/modelscope/3D-Speaker
+Speaker segmentation: Pyannote, via ProtocolVoice.
+Individual models retain their upstream terms, and weights are not redistributed in the APK except the small ancillary files.
