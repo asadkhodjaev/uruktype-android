@@ -1,5 +1,7 @@
 """Verify Ovoz on real Uzbek speech from FLEURS (CC BY 4.0)."""
-import pathlib, json, subprocess, time, re
+import pathlib, json, subprocess, time, re, io, sys
+subprocess.run([sys.executable,'-m','pip','install','--disable-pip-version-check','soundfile'],check=True)
+import soundfile as sf
 import numpy as np
 import pyarrow.parquet as pq
 import onnxruntime as ort
@@ -39,9 +41,9 @@ for batch in table.iter_batches(batch_size=4,columns=["audio","transcription"]):
     for row in batch.to_pylist():
         audio=row["audio"]["bytes"]
         if not audio:continue
-        pathlib.Path("uz-sample.audio").write_bytes(audio)
-        raw=subprocess.check_output(["ffmpeg","-loglevel","error","-i","uz-sample.audio","-ac","1","-ar","16000","-f","f32le","-"])
-        uz=np.frombuffer(raw,dtype="<f4")
+        uz,sr=sf.read(io.BytesIO(audio),dtype="float32",always_2d=True)
+        uz=uz.mean(axis=1)
+        if sr!=16000: uz=np.interp(np.arange(int(len(uz)*16000/sr))*sr/16000,np.arange(len(uz)),uz).astype(np.float32)
         if len(uz)<16000 or len(uz)>20*16000:continue
         t=time.monotonic()
         features,lengths=front.run(["features","length"],{"audio":uz[None,:]})
