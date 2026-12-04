@@ -25,10 +25,17 @@ jobs:
           mkdir -p app/libs
           curl -fL --retry 3 -o app/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.7/sherpa-onnx-static-link-onnxruntime-1.13.7.aar
           python3 - <<'PY'
-          import zipfile
-          with zipfile.ZipFile('app/libs/sherpa-onnx.aar') as z:
+          import zipfile, os
+          src='app/libs/sherpa-onnx.aar'
+          with zipfile.ZipFile(src) as z:
               assert 'jni/arm64-v8a/libsherpa-onnx-jni.so' in z.namelist()
               assert 'jni/arm64-v8a/libonnxruntime.so' not in z.namelist()
+              with zipfile.ZipFile(src+'.tmp','w') as out:
+                  for item in z.infolist():
+                      if item.filename.startswith('jni/') and not item.filename.startswith('jni/arm64-v8a/'):
+                          continue
+                      out.writestr(item,z.read(item.filename))
+          os.replace(src+'.tmp',src)
           PY
       - name: Install Android SDK
         run: |
@@ -55,6 +62,7 @@ jobs:
             SHA256SUMS.txt
       - name: Test both real models on host CPU
         run: |
+          set -o pipefail
           python3 -m venv /tmp/asr-test
           /tmp/asr-test/bin/pip install --disable-pip-version-check "sherpa-onnx==1.13.7" "onnxruntime==1.22.0" numpy
           sudo apt-get update -qq
