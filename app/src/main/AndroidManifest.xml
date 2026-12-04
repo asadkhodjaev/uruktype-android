@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <queries><package android:name="com.openai.chatgpt"/></queries>
-    <application android:label="LocalNote" android:icon="@drawable/ic_localnote" android:theme="@style/AppTheme"
+    <application android:label="LocalNote 0.1.1" android:icon="@drawable/ic_localnote" android:theme="@style/AppTheme"
         android:allowBackup="false" android:fullBackupContent="false"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">

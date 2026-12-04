@@ -5,7 +5,7 @@ import java.io.IOException;
 final class AudioMath {
     static final int RATE=16000;
     static final long MAX_SAMPLES=60L*60*RATE;
-    static final int MAX_CHUNK=25*RATE;
+    static final int MAX_CHUNK=18*RATE;
     interface SampleSink { void accept(short sample) throws IOException; }
 
     /** Stateful linear resampling; lightly averages groups on downsampling to reduce aliasing. */
@@ -51,10 +51,10 @@ final class AudioMath {
         }
     }
 
-    /** Seek the quietest half-second window from 18–25 s; final chunk stays intact. */
+    /** Seek the quietest half-second window from 12–18 s; final chunk stays intact. */
     static int chunkEnd(float[] pcm, boolean last) {
-        if(last || pcm.length<=18*RATE) return pcm.length;
-        int width=RATE/2, min=18*RATE, max=Math.min(pcm.length-width,MAX_CHUNK-width);
+        if(last || pcm.length<=12*RATE) return pcm.length;
+        int width=RATE/2, min=12*RATE, max=Math.min(pcm.length-width,MAX_CHUNK-width);
         double best=Double.POSITIVE_INFINITY;
         int cut=pcm.length;
         for(int j=min;j<=max;j+=RATE/10) {

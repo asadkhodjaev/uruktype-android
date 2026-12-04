@@ -18,9 +18,9 @@ public class CoreTest {
         }
         float[] chunk=new float[AudioMath.MAX_CHUNK];
         java.util.Arrays.fill(chunk,0.3f);
-        java.util.Arrays.fill(chunk,20*16000,20*16000+8000,0);
+        java.util.Arrays.fill(chunk,15*16000,15*16000+8000,0);
         int cut=AudioMath.chunkEnd(chunk,false);
-        check(cut>=20*16000&&cut<=20*16000+8000,"cut should fall in silence");
+        check(cut>=15*16000&&cut<=15*16000+8000,"cut should fall in silence");
         eq(AudioMath.chunkEnd(chunk,true),chunk.length);
         eq(AudioMath.MAX_SAMPLES,57600000L);
         check(AudioMath.almostSilent(new float[16000]),"silence");

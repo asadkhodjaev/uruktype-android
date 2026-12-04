@@ -81,7 +81,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(NAVY);
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(30));
         scroll.addView(root);
-        add(root,label("LocalNote",32,WHITE,true));add(root,label("Локальная расшифровка  •  RU / UZ",14,GREEN,false));
+        add(root,label("LocalNote 0.1.1",32,WHITE,true));add(root,label("Локальная расшифровка  •  RU / UZ",14,GREEN,false));
         LinearLayout recording=vpanel();
         timer=label("00:00:00",32,WHITE,true);timer.setGravity(Gravity.CENTER);add(recording,timer);
         record=button("●  Начать запись",true,this::recordAction);

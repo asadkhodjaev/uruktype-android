@@ -21,6 +21,24 @@ public final class WorkService extends Service {
     static volatile boolean partial=false;
     private final AtomicBoolean cancelled=new AtomicBoolean();
     private volatile NativeWhisper engine;
+    private final Handler monitor=new Handler(Looper.getMainLooper());
+    private volatile String chunkDescription="";
+    private volatile long chunkStarted=0;
+    private final Runnable heartbeat=new Runnable(){
+        @Override public void run(){
+            if(!"processing".equals(phase))return;
+            long begin=chunkStarted;
+            if(begin>0&&!cancelled.get()){
+                NativeWhisper e=engine;
+                int d=e==null?0:e.diagnostics();
+                int stage=d>>>24,tokens=d&0x00ffffff;
+                String step=stage==1?"спектр / язык":stage==2?"анализ речи":stage==3?"текст ("+tokens+" токенов)":e==null?"загрузка модели":"подготовка фрагмента";
+                status=chunkDescription+" • "+step+" • "+Math.max(0,(SystemClock.elapsedRealtime()-begin)/1000)+" с";
+                notifyProgress();
+            }
+            monitor.postDelayed(this,1000);
+        }
+    };
     private MediaRecorder recorder;
     private File recording;
     private PowerManager.WakeLock wakeLock;
@@ -137,6 +155,7 @@ public final class WorkService extends Service {
         catch(Exception e){done("Не удалось начать обработку: "+error(e));return;}
         worker=new Thread(()->runTranscription(audio,model,lang),"LocalNote-Transcription");
         worker.start();
+        monitor.removeCallbacks(heartbeat);monitor.post(heartbeat);
     }
     private void runTranscription(File audio,File model,String lang){
         File pcm=null;
@@ -148,19 +167,26 @@ public final class WorkService extends Service {
             });
             if(cancelled.get())throw new InterruptedIOException("Отменено");
             status="Загрузка локальной модели";progress=10;notifyProgress();
+            chunkDescription="Загрузка локальной модели";chunkStarted=SystemClock.elapsedRealtime();
             File transcript=LocalFiles.newTranscript(this);
             StringBuilder text=new StringBuilder();
             NativeWhisper local=new NativeWhisper(model.getAbsolutePath());
             engine=local;
+            chunkStarted=0;
             try(RandomAccessFile file=new RandomAccessFile(pcm,"r"); NativeWhisper owned=local){
-                int threads=Math.max(1,Math.min(4,Runtime.getRuntime().availableProcessors()));
+                int threads=Math.max(1,Math.min(6,Runtime.getRuntime().availableProcessors()));
                 long start=0;int chunks=0;
                 while(start<total&&!cancelled.get()){
                     float[] buffer=AudioDecoder.readChunk(file,start,total);
                     int cut=AudioMath.chunkEnd(buffer,start+buffer.length==total);
                     float[] piece=cut==buffer.length?buffer:Arrays.copyOf(buffer,cut);
                     if(!AudioMath.almostSilent(piece)){
+                        chunkDescription=String.format(Locale.ROOT,"Фрагмент %d • %02d:%02d / %02d:%02d",
+                            chunks+1,start/AudioMath.RATE/60,start/AudioMath.RATE%60,total/AudioMath.RATE/60,total/AudioMath.RATE%60);
+                        chunkStarted=SystemClock.elapsedRealtime();
+                        status=chunkDescription+" • начало обработки";notifyProgress();
                         String recognized=owned.transcribe(piece,lang,threads);
+                        chunkStarted=0;
                         if(!recognized.isEmpty()){
                             if(text.length()>0)text.append("\n\n");
                             text.append(recognized);
@@ -176,10 +202,11 @@ public final class WorkService extends Service {
                     notifyProgress();
                 }
                 if(cancelled.get())throw new InterruptedIOException("Отменено");
+                engine=null;
                 progress=100;partial=false;
                 resultMessage=text.length()==0?"Речь не распознана. Проверьте запись или язык.":"Расшифровка готова. Можно редактировать и передавать текст.";
-            } finally{engine=null;}
-        }catch(Exception|LinkageError e){
+            } finally{chunkStarted=0;engine=null;}
+        }catch(Exception|LinkageError|OutOfMemoryError e){
             resultMessage=(cancelled.get()?"Обработка остановлена.":"Не удалось распознать: "+error(e))+(partial?" Сохранена готовая часть.":"");
         }finally{
             if(pcm!=null)pcm.delete();
@@ -189,6 +216,7 @@ public final class WorkService extends Service {
     }
     private static String error(Throwable e){return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
     private void done(String message){
+        monitor.removeCallbacks(heartbeat);chunkStarted=0;
         status=message;phase="idle";startedAt=0;worker=null;unlock();
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
     }
@@ -198,6 +226,7 @@ public final class WorkService extends Service {
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
     }
     @Override public void onDestroy(){
+        monitor.removeCallbacks(heartbeat);
         if(recorder!=null){
             try{recorder.stop();}catch(Exception ignored){}try{recorder.release();}catch(Exception ignored){}recorder=null;
         }
