@@ -1,0 +1,30 @@
+name: Validate Uzbek recognition
+on:
+  push:
+    branches: [stenogramma-pro]
+    paths:
+      - 'scripts/validate_uz.py'
+      - '.github/workflows/validate-uz.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-uzbek:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare pinned language models
+        run: python3 scripts/prepare_models.py
+      - name: Test real Uzbek speech on CPU
+        run: |
+          set -o pipefail
+          python3 -m venv /tmp/asr-test
+          /tmp/asr-test/bin/pip install --disable-pip-version-check "onnxruntime==1.22.0" numpy pyarrow
+          /tmp/asr-test/bin/python scripts/validate_uz.py | tee real-uzbek-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-uzbek-results
+          path: real-uzbek-results.txt
+          if-no-files-found: ignore
