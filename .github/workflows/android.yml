@@ -39,10 +39,10 @@ jobs:
               assert 'jni/arm64-v8a/libsherpa-onnx-jni.so' in z.namelist()
               assert 'jni/arm64-v8a/libonnxruntime.so' not in z.namelist(), 'Need statically linked Sherpa to coexist with Android ORT'
           PY
-      - uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: |
           manager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+          test -n "$manager"
           "$manager" --install "platforms;android-35" "build-tools;35.0.0"
       - name: Compile and test APK
         run: bash gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
